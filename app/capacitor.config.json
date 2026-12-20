@@ -1,0 +1,7 @@
+{
+  "appId": "tn.ecg.monitor",
+  "appName": "Suivi ECG",
+  "webDir": "dist/browser",
+  "server": { "cleartext": true },
+  "plugins": { "CapacitorHttp": { "enabled": true } }
+}
