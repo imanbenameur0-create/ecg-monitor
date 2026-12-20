@@ -19,24 +19,18 @@ import { SIGNATURE, Store } from './store';
         <div class="brand">
           <ion-icon name="pulse-outline" />
           <h1>Suivi ECG</h1>
-          <p>Surveillance cardiaque en famille</p>
+          <p>Espace infirmiers et médecins</p>
         </div>
         <form class="card" (ngSubmit)="submit()">
-          @if (signup()) {
-            <ion-input class="field" fill="outline" label="Nom" labelPlacement="floating" name="name" [(ngModel)]="name" />
-          }
           <ion-input class="field" fill="outline" label="E-mail" labelPlacement="floating" type="email" name="email"
             [(ngModel)]="email" />
           <ion-input class="field" fill="outline" label="Mot de passe" labelPlacement="floating" type="password"
             name="password" [(ngModel)]="password" />
           @if (error()) { <p><span class="pill bad">{{ error() }}</span></p> }
           <ion-button expand="block" type="submit" [disabled]="busy()">
-            @if (busy()) { <ion-spinner name="dots" /> } @else { {{ signup() ? 'Créer le compte' : 'Se connecter' }} }
+            @if (busy()) { <ion-spinner name="dots" /> } @else { Se connecter }
           </ion-button>
           @if (busy()) { <p>La première connexion peut prendre une minute.</p> }
-          <ion-button expand="block" fill="clear" type="button" (click)="signup.set(!signup()); error.set('')">
-            {{ signup() ? "J'ai déjà un compte" : 'Créer un compte' }}
-          </ion-button>
         </form>
         <div class="signature">{{ signature }}</div>
       </div>
@@ -47,10 +41,8 @@ export class LoginPage {
   private store = inject(Store);
   private router = inject(Router);
   signature = SIGNATURE;
-  signup = signal(false);
   error = signal('');
   busy = signal(false);
-  name = '';
   email = '';
   password = '';
 
@@ -59,11 +51,11 @@ export class LoginPage {
     this.busy.set(true);
     try {
       const { token } = await this.api.call<{ token: string }>(
-        this.signup() ? '/auth/register' : '/auth/login', 'POST',
-        { name: this.name, email: this.email.trim(), password: this.password });
+        '/auth/login', 'POST',
+        { email: this.email.trim(), password: this.password });
       this.api.token = token;
       this.password = '';
-      this.store.clear();
+      this.store.me.set(null);
       await this.router.navigateByUrl('/');
     } catch (e) {
       this.error.set((e as Error).message);

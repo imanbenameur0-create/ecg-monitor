@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "start": "ng serve",
-    "build": "ng build"
+    "build": "ng build",
+    "web": "ng build && node -e \"const f=require('fs');f.rmSync('../server/public',{recursive:true,force:true});f.cpSync('dist/browser','../server/public',{recursive:true})\""
   },
   "dependencies": {
     "@angular/common": "^20.3.0",
@@ -15,7 +16,9 @@
     "@capacitor/android": "^7.4.0",
     "@capacitor/app": "^7.1.2",
     "@capacitor/core": "^7.4.0",
+    "@capacitor/filesystem": "^7.1.9",
     "@capacitor/local-notifications": "^7.0.0",
+    "@capacitor/share": "^7.0.4",
     "@ionic/angular": "^8.7.0",
     "ionicons": "^7.4.0",
     "rxjs": "~7.8.0",

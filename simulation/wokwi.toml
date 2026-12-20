@@ -1,0 +1,8 @@
+[wokwi]
+version = 1
+firmware = '../firmware/.pio/build/esp32/firmware.bin'
+elf = '../firmware/.pio/build/esp32/firmware.elf'
+
+[[chip]]
+name = 'ad8232'
+binary = 'chips/ad8232.chip.wasm'

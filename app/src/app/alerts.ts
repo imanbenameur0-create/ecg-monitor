@@ -1,9 +1,9 @@
 import { Injectable, inject } from '@angular/core';
 import { ToastController } from '@ionic/angular/standalone';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import { Api, LABELS, Me, Status } from './api';
+import { Api, LABELS, Unit } from './api';
 
-// Watches my readings and those of the people I follow. Works only while the app is running.
+// Watches the patients this nurse or doctor can see. Works only while the app is running.
 @Injectable({ providedIn: 'root' })
 export class Alerts {
   private api = inject(Api);
@@ -12,26 +12,26 @@ export class Alerts {
   private seen = new Map<number, number>();
 
   async start() {
-    this.stop();
-    await LocalNotifications.requestPermissions().catch(() => {});
+    if (this.timer) return;
     this.timer = setInterval(() => this.check().catch(() => {}), 5000);
+    await LocalNotifications.requestPermissions().catch(() => {});
   }
 
   stop() {
     clearInterval(this.timer);
+    this.timer = undefined;
     this.seen.clear();
   }
 
   private async check() {
     if (!this.api.token) return this.stop();
-    const me = await this.api.call<Me>('/me');
-    for (const person of [{ id: me.id, name: 'Vous' }, ...me.following]) {
-      const { lastEvent } = await this.api.call<Status>(`/patients/${person.id}/status`);
-      const previous = this.seen.get(person.id);
-      this.seen.set(person.id, lastEvent?.id ?? 0);
+    for (const unit of await this.api.call<Unit[]>('/units')) {
+      if (!unit.stayId) continue;
+      const previous = this.seen.get(unit.stayId);
+      this.seen.set(unit.stayId, unit.lastId ?? 0);
       // The first pass only records what already exists.
-      if (previous !== undefined && lastEvent && lastEvent.id > previous)
-        await this.notify(lastEvent.id, `${person.name} : ${LABELS[lastEvent.type]} (${lastEvent.bpm} bpm)`);
+      if (previous !== undefined && unit.lastId && unit.lastId > previous)
+        await this.notify(unit.lastId, `${unit.patient} (${unit.code}) : ${LABELS[unit.lastType!]}, ${unit.lastBpm} bpm`);
     }
   }
 

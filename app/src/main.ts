@@ -1,4 +1,4 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Location } from '@angular/common';
 import { App as Device } from '@capacitor/app';
 import { bootstrapApplication } from '@angular/platform-browser';
@@ -9,27 +9,25 @@ import { IonApp, IonContent, IonFooter, IonIcon, IonItem, IonLabel, IonList, Ion
   provideIonicAngular } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { checkmarkCircleOutline, hardwareChipOutline, heartOutline, logOutOutline, peopleOutline,
-  personCircleOutline, pulseOutline, timeOutline } from 'ionicons/icons';
+  personCircleOutline, pulseOutline, wifiOutline } from 'ionicons/icons';
 import { Alerts } from './app/alerts';
 import { Api } from './app/api';
 import { LoginPage } from './app/login';
 import { HomePage } from './app/home';
-import { HistoryPage } from './app/history';
-import { FamilyPage } from './app/family';
-import { DevicePage } from './app/device';
+import { UnitPage } from './app/unit';
+import { WifiPage } from './app/wifi';
 import { SIGNATURE, Store } from './app/store';
 
 addIcons({ checkmarkCircleOutline, hardwareChipOutline, heartOutline, logOutOutline, peopleOutline,
-  personCircleOutline, pulseOutline, timeOutline });
+  personCircleOutline, pulseOutline, wifiOutline });
 
 const signedIn = () => !!inject(Api).token || inject(Router).parseUrl('/login');
 
 const routes: Routes = [
   { path: 'login', component: LoginPage },
   { path: '', component: HomePage, canActivate: [signedIn] },
-  { path: 'historique', component: HistoryPage, canActivate: [signedIn] },
-  { path: 'famille', component: FamilyPage, canActivate: [signedIn] },
-  { path: 'appareil', component: DevicePage, canActivate: [signedIn] },
+  { path: 'appareil/:id', component: UnitPage, canActivate: [signedIn] },
+  { path: 'wifi', component: WifiPage, canActivate: [signedIn] },
   { path: '**', redirectTo: '' },
 ];
 
@@ -54,7 +52,7 @@ const routes: Routes = [
             <p>{{ store.me()?.email }}</p>
           </div>
           <ion-list lines="none">
-            @for (link of links; track link.path) {
+            @for (link of links(); track link.path) {
               <ion-menu-toggle [autoHide]="false">
                 <ion-item button [routerLink]="link.path" routerDirection="root" routerLinkActive="active"
                   [routerLinkActiveOptions]="{ exact: true }" [detail]="false">
@@ -82,12 +80,10 @@ class App {
   store = inject(Store);
   signature = SIGNATURE;
   onLogin = signal(true);
-  links = [
+  links = computed(() => [
     { path: '/', title: 'Accueil', icon: 'heart-outline' },
-    { path: '/historique', title: 'Historique', icon: 'time-outline' },
-    { path: '/famille', title: 'Ma famille', icon: 'people-outline' },
-    { path: '/appareil', title: 'Mon appareil', icon: 'hardware-chip-outline' },
-  ];
+    ...(this.store.me()?.role === 'nurse' ? [{ path: '/wifi', title: "Wi-Fi d'un appareil", icon: 'wifi-outline' }] : []),
+  ]);
 
   private location = inject(Location);
   private menu = inject(MenuController);
@@ -113,7 +109,7 @@ class App {
   logout() {
     this.alerts.stop();
     this.api.token = null;
-    this.store.clear();
+    this.store.me.set(null);
     this.router.navigateByUrl('/login');
   }
 }

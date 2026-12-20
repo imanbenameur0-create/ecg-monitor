@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "author": "Iman Ben Ameur",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {} },
+    { "type": "wokwi-ili9341", "id": "tft", "top": -90, "left": 170, "rotate": 90, "attrs": {} },
+    { "type": "chip-ad8232", "id": "ecg", "top": 0, "left": -180, "attrs": { "mode": "0", "electrodes": "1" } },
+    { "type": "wokwi-potentiometer", "id": "pot", "top": 150, "left": -180, "attrs": { "value": "0" } }
+  ],
+  "connections": [
+    [ "esp:TX0", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX0", "$serialMonitor:TX", "", [] ],
+    [ "tft:VCC", "esp:3V3", "red", [] ],
+    [ "tft:LED", "esp:3V3", "red", [] ],
+    [ "tft:GND", "esp:GND.1", "black", [] ],
+    [ "tft:CS", "esp:D5", "green", [] ],
+    [ "tft:RST", "esp:TX2", "gray", [] ],
+    [ "tft:D/C", "esp:RX2", "yellow", [] ],
+    [ "tft:MOSI", "esp:D23", "blue", [] ],
+    [ "tft:SCK", "esp:D18", "orange", [] ],
+    [ "tft:MISO", "esp:D19", "purple", [] ],
+    [ "ecg:3V3", "esp:3V3", "red", [] ],
+    [ "ecg:GND", "esp:GND.2", "black", [] ],
+    [ "ecg:OUTPUT", "esp:D34", "green", [] ],
+    [ "ecg:LO+", "esp:D32", "blue", [] ],
+    [ "ecg:LO-", "esp:D33", "purple", [] ],
+    [ "pot:VCC", "esp:3V3", "red", [] ],
+    [ "pot:GND", "esp:GND.2", "black", [] ],
+    [ "pot:SIG", "esp:D35", "orange", [] ]
+  ],
+  "dependencies": {}
+}

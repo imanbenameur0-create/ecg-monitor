@@ -1,7 +1,11 @@
 import { Injectable } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 
-// Deployed server. For local work use http://localhost:3000.
-export const API_URL = 'https://ecg-monitor-l6mr.onrender.com';
+export const SERVER_URL = 'https://ecg-monitor-l6mr.onrender.com';
+// The phone app calls the deployed server; the web app is served by that same server.
+// `npm start` (port 4200) uses the server on this computer.
+export const API_URL = Capacitor.isNativePlatform() ? SERVER_URL
+  : location.port === '4200' ? 'http://localhost:3000' : '';
 
 export const LABELS: Record<string, string> = {
   normal: 'Rythme normal',
@@ -13,14 +17,17 @@ export const LABELS: Record<string, string> = {
 };
 
 export interface Person { id: number; name: string }
-export interface Me extends Person {
-  email: string; invite_code: string; hasDevice: boolean; followers: Person[]; following: Person[];
-}
+export interface Me extends Person { email: string; role: 'nurse' | 'doctor' }
+export interface Patient { id: number; name: string; photo: string; admitted: boolean }
+export interface Note { id: number; body: string; at: string; readAt: string | null; doctor: string }
 export interface EcgEvent { id: number; type: string; bpm: number; at: string; ecg: number[] }
-export interface Status {
-  status: { at: string; bpm: number; state: string; ecg: number[]; online: boolean } | null;
-  lastEvent: EcgEvent | null;
+export interface Unit {
+  id: number; code: string; stayId: number | null; patient: string | null; info: string | null;
+  admittedAt: string | null; bpm: number | null; state: string | null; at: string | null; online: boolean | null;
+  lastId: number | null; lastType: string | null; lastBpm: number | null;
+  patientId: number | null; photo: string | null; unread: number;
 }
+export interface UnitDetail extends Unit { ecg: number[] | null; doctors: Person[]; events: EcgEvent[]; notes: Note[] }
 
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -35,7 +42,9 @@ export class Api {
       headers: { 'content-type': 'application/json', ...(this.token && { authorization: `Bearer ${this.token}` }) },
       body: body ? JSON.stringify(body) : undefined,
     }).catch(() => { throw new Error('Serveur injoignable'); });
-    const data = res.status === 204 ? undefined : await res.json().catch(() => ({}));
+    const text = await res.text();
+    let data: unknown = text;
+    try { data = JSON.parse(text); } catch { /* the export is plain text */ }
     if (res.status === 401 && this.token) {
       this.token = null;
       location.hash = '#/login';

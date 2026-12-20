@@ -1,0 +1,9 @@
+{
+  "name": "AD8232 (virtuel)",
+  "author": "Iman Ben Ameur",
+  "pins": ["GND", "3V3", "OUTPUT", "LO-", "LO+", "SDN"],
+  "controls": [
+    { "id": "mode", "label": "0 repos - 1 marche", "type": "range", "min": 0, "max": 1, "step": 1 },
+    { "id": "electrodes", "label": "Electrodes (0 = debranchees)", "type": "range", "min": 0, "max": 1, "step": 1 }
+  ]
+}

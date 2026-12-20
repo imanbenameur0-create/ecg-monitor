@@ -1,6 +1,6 @@
-// Stands in for the ESP32 with SYNTHETIC data.  Usage: npm run simulate -- <device key> [api url]
+// Stands in for the ESP32 with SYNTHETIC data.  Usage: npm run simulate -- <device key from accounts.txt> [api url]
 const [token, api = 'http://localhost:3000'] = process.argv.slice(2);
-if (!token) { console.error('Usage: npm run simulate -- <device key> [api url]'); process.exit(1); }
+if (!token) { console.error('Usage: npm run simulate -- <device key from accounts.txt> [api url]'); process.exit(1); }
 
 const bump = (t, at, width, height) => height * Math.exp(-(((t - at) / width) ** 2));
 const beat = (t, odd) => odd

@@ -1,39 +1,67 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createApp } from '../src/app.js';
+import bcrypt from 'bcryptjs';
+import { createApp, sha } from '../src/app.js';
 import { openDb } from '../src/db.js';
 
-test('account, device link, family access and events', async () => {
+test('nurse admits, doctor follows, discharge erases, device is reused', async () => {
   const db = await openDb('', 'memory');
+  const hash = await bcrypt.hash('motdepasse', 4);
+  for (const [email, role] of [['n1', 'nurse'], ['n2', 'nurse'], ['d1', 'doctor'], ['d2', 'doctor']])
+    await db.query('insert into staff (email, name, role, password_hash) values ($1, $1, $2, $3)', [email, role, hash]);
+  await db.query('insert into units (code, key_hash, nurse_id) values ($1, $2, 1)', ['ESP-01', sha('key1')]);
+
   const server = createApp(db, 'test-secret').listen(0);
   const base = `http://localhost:${server.address().port}`;
   const call = async (method, path, token, body) => {
     const res = await fetch(base + path, { method, body: body && JSON.stringify(body),
       headers: { 'content-type': 'application/json', ...(token && { authorization: `Bearer ${token}` }) } });
-    return { status: res.status, body: res.status === 204 ? null : await res.json() };
+    const text = await res.text();
+    return { status: res.status, body: text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : text };
   };
-  const register = async (name) =>
-    (await call('POST', '/auth/register', null, { name, email: `${name}@test.tn`, password: 'motdepasse' })).body.token;
+  const login = async (email) => (await call('POST', '/auth/login', null, { email, password: 'motdepasse' })).body.token;
   try {
-    const patient = await register('patient'), relative = await register('relative'), stranger = await register('stranger');
-    const me = (await call('GET', '/me', patient)).body;
-    const key = (await call('POST', '/device', patient)).body.token;
-    const reading = { bpm: 140, state: 'tachycardia', ecg: [0, 1, 0], event: true };
-    assert.equal((await call('POST', '/ingest', 'wrong-key', reading)).status, 401);
-    assert.equal((await call('POST', '/ingest', key, { ...reading, bpm: 'x' })).status, 400);
-    assert.equal((await call('POST', '/ingest', key, reading)).status, 204);
+    const n1 = await login('n1'), n2 = await login('n2'), d1 = await login('d1'), d2 = await login('d2');
+    const reading = { bpm: 130, state: 'tachycardia', ecg: [0, 1, 0], event: true };
 
-    const path = `/patients/${me.id}/events`;
-    assert.equal((await call('GET', path, relative)).status, 403);
-    assert.equal((await call('POST', '/family/join', relative, { code: me.invite_code })).status, 204);
-    assert.equal((await call('GET', path, relative)).body[0].type, 'tachycardia');
-    assert.equal((await call('GET', `/patients/${me.id}/status`, relative)).body.status.online, true);
-    assert.equal((await call('GET', path, stranger)).status, 403);
+    assert.equal((await call('POST', '/ingest', 'key1', reading)).status, 204); // free device: ignored
+    assert.equal((await call('POST', '/units/1/patient', n2, { firstName: 'X', lastName: 'Y' })).status, 403);
+    assert.equal((await call('POST', '/units/1/patient', d1, { name: 'X' })).status, 403);
+    const stay = (await call('POST', '/units/1/patient', n1, { firstName: '=Patient', lastName: 'A', doctorIds: [3] })).body.stayId;
+    assert.equal((await call('POST', '/units/1/patient', n1, { firstName: 'B', lastName: 'B' })).status, 409);
+    assert.equal((await call('GET', '/units/1', n1)).body.events.length, 0);
 
-    const relativeId = (await call('GET', '/me', relative)).body.id;
-    await call('DELETE', `/family/followers/${relativeId}`, patient);
-    assert.equal((await call('GET', path, relative)).status, 403);
-    assert.equal((await call('POST', '/family/join', relative, { code: me.invite_code })).status, 404);
+    await call('POST', '/ingest', 'key1', reading);
+    assert.equal((await call('GET', '/units/1', d1)).body.events[0].type, 'tachycardia');
+    assert.equal((await call('GET', '/units/1', d2)).status, 403);
+    assert.equal((await call('GET', '/units', d2)).body.length, 0);
+    const csv = (await call('GET', `/units/1/export?stay=${stay}`, d1)).body;
+    assert.match(csv, /"'=Patient A"/);
+    assert.match(csv, /tachycardia/);
+
+    const note = `/units/1/notes?stay=${stay}`;
+    assert.equal((await call('POST', note, n1, { body: 'x' })).status, 403);
+    assert.equal((await call('POST', note, d1, { body: 'Surveiller' })).status, 201);
+    assert.equal((await call('GET', '/units', n1)).body[0].unread, 1);
+    const noteId = (await call('GET', '/units/1', n1)).body.notes[0].id;
+    assert.equal((await call('PUT', `/units/1/notes/${noteId}/read?stay=${stay}`, n1)).status, 204);
+    assert.equal((await call('GET', '/units', n1)).body[0].unread, 0);
+
+    // Keeping the history: it comes back when the same patient is admitted again.
+    assert.equal((await call('DELETE', `/units/1/patient?stay=${stay}`, n1)).status, 204);
+    const found = (await call('GET', '/patients?q=patient', n1)).body[0];
+    assert.equal(found.admitted, false);
+    const again = (await call('POST', '/units/1/patient', n1, { patientId: found.id, doctorIds: [3] })).body.stayId;
+    assert.equal((await call('GET', '/units/1', n1)).body.events.length, 1);
+
+    assert.equal((await call('DELETE', `/units/1/patient?stay=${again}`, d1)).status, 403);
+    assert.equal((await call('DELETE', '/units/1/patient?stay=999', n1)).status, 409);
+    assert.equal((await call('DELETE', `/units/1/patient?stay=${again}&erase=1`, n1)).status, 204);
+    assert.equal((await db.query('select * from anomalies')).length, 0);
+    assert.equal((await db.query('select * from notes')).length, 0);
+    assert.equal((await call('GET', '/units/1', d1)).status, 403);
+    assert.equal((await call('POST', '/units/1/patient', n1, { firstName: 'Patient', lastName: 'B' })).status, 201);
+    assert.equal((await call('GET', '/units/1', n1)).body.events.length, 0);
   } finally {
     server.close();
     await db.close();
