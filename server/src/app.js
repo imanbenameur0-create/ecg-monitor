@@ -5,6 +5,7 @@ import jwt from 'jsonwebtoken';
 import { rateLimit } from 'express-rate-limit';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { createLive } from './live.js';
 
 export const sha = (s) => createHash('sha256').update(s).digest('hex');
 const TYPES = ['abnormal_beat', 'tachycardia', 'bradycardia', 'irregular'];
@@ -61,6 +62,14 @@ export function createApp(db, secret) {
     : 'exists (select 1 from stay_doctors d where d.stay_id = s.id and d.doctor_id = $1)'}
        and ($2 = 0 or u.id = $2)
      order by u.code`, [user.id, unitId]);
+
+  const live = createLive(async (token, unitId) => {
+    let id;
+    try { id = jwt.verify(token, secret).sid; } catch { return null; }
+    const [user] = await db.query('select id, role from staff where id = $1', [id]);
+    return user && unitId > 0 ? (await visible(user, unitId))[0]?.stayId : null;
+  });
+  app.locals.live = live;
 
   app.get('/units', auth, async (req, res) => {
     res.json((await visible(req.user, 0)).map(({ ecg, ...unit }) => unit));
@@ -138,6 +147,7 @@ export function createApp(db, secret) {
 
   app.put('/units/:id/doctors', auth, nurseOnly, unit, sameStay, async (req, res) => {
     await setDoctors(req.unit.stayId, req.body?.doctorIds);
+    live.drop(req.unit.stayId);
     res.status(204).end();
   });
 
@@ -166,6 +176,7 @@ export function createApp(db, secret) {
       await db.query('delete from vitals where stay_id = $1', [req.unit.stayId]);
       await db.query('update stays set ended_at = now() where id = $1', [req.unit.stayId]);
     }
+    live.drop(req.unit.stayId, true);
     res.status(204).end();
   });
 
@@ -192,18 +203,21 @@ export function createApp(db, secret) {
        where u.key_hash = $1`,
       [sha(bearer(req))]);
     if (!device) return fail(res, 401, 'Appareil inconnu');
-    const { bpm, state, ecg = [], event = false } = req.body ?? {};
+    // live: true means "ecg" is only the new piece since the last message; otherwise it is a whole curve.
+    const { bpm, state, ecg = [], event = false, live: piece = false } = req.body ?? {};
     if (!Number.isInteger(bpm) || bpm < 0 || bpm > 300 || !STATES.includes(state)
         || !Array.isArray(ecg) || ecg.length > 1000 || !ecg.every(Number.isFinite))
       return fail(res, 400, 'Mesure invalide');
     if (device.stay) {
+      if (piece) live.publish(device.stay, { bpm, state, samples: ecg });
+      const curve = piece ? live.add(device.stay, ecg) : ecg;
       await db.query(
         `insert into vitals (stay_id, bpm, state, ecg) values ($1, $2, $3, $4)
          on conflict (stay_id) do update set at = now(), bpm = $2, state = $3, ecg = $4`,
-        [device.stay, bpm, state, JSON.stringify(ecg)]);
+        [device.stay, bpm, state, JSON.stringify(curve)]);
       if (event && TYPES.includes(state))
         await db.query('insert into anomalies (stay_id, type, bpm, ecg) values ($1, $2, $3, $4)',
-          [device.stay, state, bpm, JSON.stringify(ecg)]);
+          [device.stay, state, bpm, JSON.stringify(curve)]);
     }
     res.status(204).end();
   });

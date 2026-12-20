@@ -3,6 +3,7 @@
 #include "pins.h"
 #include "model.h"
 #include "abnormal_beats.h"
+#include "net.h"
 
 Adafruit_ILI9341 tft(TFT_CS, TFT_DC, TFT_RST);
 
@@ -35,6 +36,7 @@ static int injectPos = -1, injectBeat;
 static int column;
 static uint32_t abnormalUntil, abnormalTotal;
 static int bpm;
+static bool alert;            // an abnormality not yet reported to the server
 // The model takes tens of milliseconds, so it runs on the other core and sampling never stops.
 static float input[WINDOW + FEATURES];
 static volatile bool busy, ready;
@@ -173,7 +175,7 @@ static void classifyPending() {
 static void takeResult() {
   float p = probability;
   ready = busy = false;
-  if (p >= 0.7f) { abnormalUntil = n + 2 * FS; abnormalTotal++; }
+  if (p >= 0.7f) { abnormalUntil = n + 2 * FS; abnormalTotal++; alert = true; }
   Serial.printf("bpm=%d p=%.2f %s%s (%u us)\n", bpm, p, p >= 0.7f ? "ABNORMAL" : "normal",
                 testLevel > 5 ? " [test]" : "", (unsigned)duration);
   showStatus();
@@ -240,6 +242,31 @@ static void process() {
   n++;
 }
 
+// Twice a second: the piece of signal recorded since the last message.
+static void report() {
+  static uint32_t last, sent;
+  static const char *previous = "normal";
+  bool off = digitalRead(ECG_LO_PLUS) || digitalRead(ECG_LO_MINUS);
+  const char *state = off ? "leads_off" : n < abnormalUntil ? "abnormal_beat"
+                    : bpm > 100 ? "tachycardia" : bpm && bpm < 50 ? "bradycardia" : "normal";
+  if (state != previous && (!strcmp(state, "tachycardia") || !strcmp(state, "bradycardia"))) alert = true;
+  previous = state;
+  if (eventLost) { eventLost = false; alert = true; }
+  if (sending || millis() - last < 500) return;
+  last = millis();
+  bool event = alert && !off && strcmp(state, "normal");
+  alert = false;
+  outgoing.bpm = constrain(bpm, 0, 300);
+  outgoing.state = state;
+  outgoing.event = event;
+  if (off) sent = n;
+  if (n - sent > 4 * CURVE) sent = n - 4 * CURVE;     // too far behind: drop the oldest
+  outgoing.count = (n - sent) / 4;                    // one sample in four: 90 per second
+  for (int i = 0; i < outgoing.count; i++, sent += 4) outgoing.ecg[i] = ring[sent % RING];
+  sending = true;
+  xTaskNotifyGive(sender);
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(ECG_LO_PLUS, INPUT);
@@ -252,6 +279,7 @@ void setup() {
     Serial.printf("self-test %d: esp32=%.4f computer=%.4f\n", i,
                   classify(SELFTEST_X + i * (WINDOW + FEATURES)), SELFTEST_P[i]);
   xTaskCreatePinnedToCore(inferenceTask, "model", 8192, nullptr, 1, &worker, 0);
+  startNetwork();
   Serial.printf("free memory: %u bytes\n", ESP.getFreeHeap());
 }
 
@@ -261,4 +289,5 @@ void loop() {
   next += 1000000 / FS;
   if (n % 90 == 0) testLevel = analogRead(TEST_POT) * 100 / 4095;
   process();
+  report();
 }

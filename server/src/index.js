@@ -6,4 +6,6 @@ if (process.env.DATABASE_URL && !process.env.JWT_SECRET) throw new Error('JWT_SE
 // Without JWT_SECRET (local work only), sessions end when the server restarts.
 const secret = process.env.JWT_SECRET || randomBytes(32).toString('hex');
 const port = process.env.PORT || 3000;
-createApp(await openDb(), secret).listen(port, () => console.log(`API on http://localhost:${port}`));
+const app = createApp(await openDb(), secret);
+const server = app.listen(port, () => console.log(`API on http://localhost:${port}`));
+app.locals.live.attach(server);

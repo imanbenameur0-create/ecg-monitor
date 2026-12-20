@@ -8,10 +8,11 @@ import { Capacitor } from '@capacitor/core';
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Api, LABELS, Patient, Person, UnitDetail } from './api';
+import { Live, LiveCurve } from './live-curve';
 import { EcgCurve, SIGNATURE, Store } from './store';
 
 @Component({
-  imports: [DatePipe, FormsModule, EcgCurve, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonIcon,
+  imports: [DatePipe, FormsModule, EcgCurve, LiveCurve, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonIcon,
     IonInput, IonItem, IonLabel, IonSearchbar, IonSegment, IonSegmentButton, IonSelect, IonSelectOption, IonTextarea,
     IonTitle, IonToolbar],
   styles: `
@@ -46,9 +47,13 @@ import { EcgCurve, SIGNATURE, Store } from './store';
               <p>Admis le {{ u.admittedAt | date: 'dd/MM à HH:mm' }}</p>
               @if (u.ecg) {
                 <div class="bpm"><b>{{ u.bpm }}</b><span>bpm</span></div>
-                <ecg-curve [data]="u.ecg" />
+                @if (!streaming()) { <ecg-curve [data]="u.ecg" /> }
                 <p>Dernière mesure : {{ u.at | date: 'dd/MM à HH:mm:ss' }}</p>
               } @else { <p>En attente des mesures de l'appareil.</p> }
+              <!-- Stays in place for the whole stay, so the connection is opened once. -->
+              @if (watching()) {
+                <live-curve [unit]="u.id" [receive]="onLive" [style.display]="streaming() ? 'block' : 'none'" />
+              }
             </div>
 
             <div class="card">
@@ -156,6 +161,8 @@ export class UnitPage implements OnDestroy {
   doctors = signal<Person[]>([]);
   doctorIds = signal<number[]>([], { equal: (a, b) => a.join() === b.join() });
   error = signal('');
+  watching = signal(false);
+  streaming = signal(false);
   open = signal(0);
   mode = signal<'new' | 'old'>('new');
   photo = signal('');
@@ -169,7 +176,15 @@ export class UnitPage implements OnDestroy {
 
   nurse() { return this.store.me()?.role === 'nurse'; }
 
+  onLive = (reading: Live) => {
+    this.streaming.set(true);
+    const unit = this.unit();
+    if (unit) this.unit.set({ ...unit, bpm: reading.bpm, state: reading.state, online: true,
+      at: new Date().toISOString(), ecg: unit.ecg ?? reading.samples });
+  };
+
   async ionViewWillEnter() {
+    this.watching.set(true);
     clearInterval(this.timer);
     this.timer = setInterval(() => this.refresh(), 3000);
     await this.run(async () => {
@@ -179,7 +194,11 @@ export class UnitPage implements OnDestroy {
     await this.refresh();
   }
 
-  ionViewWillLeave() { clearInterval(this.timer); }
+  ionViewWillLeave() {
+    clearInterval(this.timer);
+    this.watching.set(false);
+    this.streaming.set(false);
+  }
   ngOnDestroy() { clearInterval(this.timer); }
 
   async refresh() {
