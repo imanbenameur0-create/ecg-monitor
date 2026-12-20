@@ -24,6 +24,10 @@ create table if not exists anomalies (
   id serial primary key, stay_id int not null references stays(id) on delete cascade,
   at timestamptz not null default now(), type text not null, bpm int not null, ecg jsonb not null);
 create index if not exists anomalies_stay on anomalies (stay_id, id desc);
+-- Heart rate kept minute by minute, for the trend curve.
+create table if not exists trend (
+  stay_id int not null references stays(id) on delete cascade, at timestamptz not null,
+  low int not null, high int not null, total int not null, n int not null, primary key (stay_id, at));
 create table if not exists notes (
   id serial primary key, stay_id int not null references stays(id) on delete cascade,
   doctor_id int not null references staff(id), body text not null,

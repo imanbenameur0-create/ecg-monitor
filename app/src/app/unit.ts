@@ -9,10 +9,11 @@ import { Directory, Encoding, Filesystem } from '@capacitor/filesystem';
 import { Share } from '@capacitor/share';
 import { Api, LABELS, Patient, Person, UnitDetail } from './api';
 import { Live, LiveCurve } from './live-curve';
+import { HrTrend } from './trend';
 import { EcgCurve, SIGNATURE, Store } from './store';
 
 @Component({
-  imports: [DatePipe, FormsModule, EcgCurve, LiveCurve, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonIcon,
+  imports: [DatePipe, FormsModule, EcgCurve, LiveCurve, HrTrend, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonIcon,
     IonInput, IonItem, IonLabel, IonSearchbar, IonSegment, IonSegmentButton, IonSelect, IonSelectOption, IonTextarea,
     IonTitle, IonToolbar],
   styles: `
@@ -22,6 +23,21 @@ import { EcgCurve, SIGNATURE, Store } from './store';
     .bpm span { color: #7a8896; font-weight: 600; }
     .who { display: flex; align-items: center; gap: 12px; }
     img.face { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
+    .event { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 0; border: 0; background: none;
+      text-align: left; font: inherit; cursor: pointer; }
+    .entry + .entry { border-top: 1px solid #edf1f7; }
+    .mark { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 12px;
+      font-size: 20px; background: #fdeaec; color: #c2313d; }
+    .mark.rate { background: #fff2e0; color: #b86a00; }
+    .what { flex: 1; min-width: 0; }
+    .what b { display: block; font-size: 14px; font-weight: 600; color: #0f1f3d; }
+    .what span, .rate-value small, .chevron { font-size: 12px; color: #7a889f; }
+    .rate-value { text-align: right; line-height: 1.1; }
+    .rate-value b { display: block; font-size: 19px; font-weight: 700; color: #0f1f3d; }
+    .chevron { flex: none; font-size: 16px; transition: transform .2s; }
+    .chevron.up { transform: rotate(180deg); }
+    .note { padding: 12px 14px; margin-top: 10px; border-radius: 12px; border-left: 3px solid #2f6fdb;
+      background: #f5f8fd; }
     img.preview { display: block; width: 120px; height: 120px; border-radius: 16px; object-fit: cover; margin: 0 auto 12px; }
   `,
   template: `
@@ -57,7 +73,12 @@ import { EcgCurve, SIGNATURE, Store } from './store';
             </div>
 
             <div class="card">
-              <h2>Médecins autorisés</h2>
+              <h2 class="heading">Tendance de la fréquence cardiaque</h2>
+              @if (watching()) { <hr-trend [unit]="u.id" /> }
+            </div>
+
+            <div class="card">
+              <h2 class="heading">Médecins autorisés</h2>
               @if (nurse()) {
                 <ion-select aria-label="Médecins" placeholder="Choisir" [multiple]="true" [value]="doctorIds()"
                   (ionChange)="saveDoctors($event.detail.value)">
@@ -69,15 +90,15 @@ import { EcgCurve, SIGNATURE, Store } from './store';
             </div>
 
             <div class="card">
-              <h2>Notes du médecin</h2>
+              <h2 class="heading">Notes du médecin</h2>
               @if (!nurse()) {
                 <ion-textarea class="field" fill="outline" label="Note pour les infirmiers" labelPlacement="floating"
                   [autoGrow]="true" [(ngModel)]="noteText" />
                 <ion-button expand="block" [disabled]="!noteText.trim()" (click)="addNote()">Envoyer la note</ion-button>
               }
               @for (n of u.notes; track n.id) {
-                <div style="border-top:1px solid #e3e9ef;padding:10px 0">
-                  <p style="white-space:pre-wrap;color:#102a43">{{ n.body }}</p>
+                <div class="note">
+                  <p style="white-space:pre-wrap;color:#0f1f3d">{{ n.body }}</p>
                   <p>{{ n.doctor }} · {{ n.at | date: 'dd/MM à HH:mm' }}</p>
                   @if (n.readAt) { <span class="pill ok">Bien reçu</span> }
                   @else if (nurse()) { <ion-button size="small" (click)="received(n.id)">Marquer bien reçu</ion-button> }
@@ -86,31 +107,36 @@ import { EcgCurve, SIGNATURE, Store } from './store';
               } @empty { <p>Aucune note.</p> }
             </div>
 
-            <div class="section">Historique des anomalies</div>
-            @if (u.events.length) {
-              <div class="list">
-                @for (e of u.events; track e.id) {
-                  <ion-item button [detail]="false" (click)="open.set(open() === e.id ? 0 : e.id)">
-                    <ion-icon slot="start" name="pulse-outline" color="danger" />
-                    <ion-label class="ion-text-wrap">
-                      <h2>{{ labels[e.type] }}</h2>
-                      <p>{{ e.at | date: 'dd/MM/yyyy à HH:mm:ss' }} · {{ e.bpm }} bpm</p>
-                    </ion-label>
-                  </ion-item>
-                  @if (open() === e.id) { <div style="padding:10px 16px"><ecg-curve [data]="e.ecg" /></div> }
-                }
-              </div>
-            } @else {
-              <div class="card empty"><ion-icon name="checkmark-circle-outline" /><p>Aucune anomalie.</p></div>
-            }
+            <div class="card">
+              <h2 class="heading">Historique des anomalies <span class="count">{{ u.events.length }}</span></h2>
+              @for (e of u.events; track e.id) {
+                <div class="entry">
+                  <button type="button" class="event" [attr.aria-expanded]="open() === e.id"
+                    (click)="open.set(open() === e.id ? 0 : e.id)">
+                    <span class="mark" [class.rate]="e.type === 'tachycardia' || e.type === 'bradycardia'">
+                      <ion-icon name="pulse-outline" />
+                    </span>
+                    <span class="what">
+                      <b>{{ labels[e.type] }}</b>
+                      <span>{{ e.at | date: 'dd/MM/yyyy · HH:mm:ss' }}</span>
+                    </span>
+                    <span class="rate-value"><b>{{ e.bpm }}</b><small>bpm</small></span>
+                    <ion-icon class="chevron" name="chevron-down-outline" [class.up]="open() === e.id" />
+                  </button>
+                  @if (open() === e.id) { <div style="padding-bottom:12px"><ecg-curve [data]="e.ecg" /></div> }
+                </div>
+              } @empty {
+                <div class="empty"><ion-icon name="checkmark-circle-outline" /><p>Aucune anomalie.</p></div>
+              }
+            </div>
 
-            <ion-button expand="block" fill="outline" (click)="exportHistory()">Exporter l'historique</ion-button>
+            <ion-button expand="block" color="light" (click)="exportHistory()">Exporter l'historique</ion-button>
             @if (nurse()) {
               <ion-button expand="block" color="danger" (click)="discharge()">Sortie du patient</ion-button>
             }
           } @else if (nurse()) {
             <div class="card">
-              <h2>Associer cet appareil</h2>
+              <h2 class="heading">Associer cet appareil</h2>
               <ion-segment [value]="mode()" (ionChange)="setMode($any($event.detail.value))">
                 <ion-segment-button value="new"><ion-label>Nouveau patient</ion-label></ion-segment-button>
                 <ion-segment-button value="old"><ion-label>Ancien patient</ion-label></ion-segment-button>

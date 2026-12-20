@@ -1,4 +1,5 @@
 :root {
+  --ion-font-family: 'Poppins', system-ui, sans-serif;
   --ion-color-primary: #0f6e8c; --ion-color-primary-rgb: 15, 110, 140; --ion-color-primary-contrast: #fff;
   --ion-color-primary-contrast-rgb: 255, 255, 255; --ion-color-primary-shade: #0d617b; --ion-color-primary-tint: #277d98;
   --ion-color-danger: #d64550; --ion-color-danger-rgb: 214, 69, 80; --ion-color-danger-shade: #bc3d46;
@@ -9,18 +10,33 @@
   --ion-item-background: #fff;
 }
 
-ion-toolbar { --background: #fff; --border-width: 0 0 1px 0; --border-color: #e3e9ef; }
+ion-toolbar { --background: #070b15; --color: #fff; --border-width: 0 0 1px 0; --border-color: #1b2a4a; }
+ion-toolbar ion-back-button, ion-toolbar ion-menu-button { --color: #fff; color: #fff; }
+
+// The neon heart behind every page and the side menu (the login page draws its own, around the logo).
+// "lighten" hides the edges of the picture against the matching gradient.
+ion-content:not(.login)::part(background) {
+  background: url("/coeur.png") center 85% / min(100%, 560px) no-repeat, linear-gradient(#070b15, #0d1d3b);
+  background-blend-mode: lighten;
+}
 ion-title { font-weight: 600; }
 
 // Keeps every page readable on wide screens (the PC browser).
 .page { max-width: 560px; margin: 0 auto; padding: 16px; }
 
-.card { background: #fff; border-radius: 18px; padding: 18px; margin-bottom: 14px;
-  box-shadow: 0 2px 10px rgba(16, 42, 67, .07); }
-.card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
-.card p { margin: 6px 0; color: #5b6b7b; line-height: 1.45; }
+.card { background: #fff; border: 1px solid #e4eaf3; border-radius: 16px; padding: 20px; margin-bottom: 16px;
+  box-shadow: 0 10px 28px rgba(2, 8, 24, .35); }
+.card h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; color: #0f1f3d; }
+.card p { margin: 6px 0; font-size: 14px; color: #5b6b82; line-height: 1.5; }
+// A card's title: small capitals over a fine line.
+.card h2.heading { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;
+  padding-bottom: 12px; border-bottom: 1px solid #edf1f7; font-size: 12.5px; letter-spacing: .08em;
+  text-transform: uppercase; color: #16256b; }
+.count { min-width: 26px; padding: 2px 8px; border-radius: 999px; background: #eef2fb; text-align: center;
+  letter-spacing: 0; }
 
 .section { margin: 20px 4px 8px; font-size: 13px; font-weight: 600; color: #5b6b7b; text-transform: uppercase; }
+.section { color: #a9c4ea; }
 .list { background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 2px 10px rgba(16, 42, 67, .07); }
 .empty { text-align: center; color: #7a8896; padding: 28px 16px; }
 .empty ion-icon { font-size: 40px; display: block; margin: 0 auto 8px; }
@@ -32,4 +48,4 @@ ion-title { font-weight: 600; }
 
 .field { margin-bottom: 12px; --border-radius: 12px; }
 ion-button { --border-radius: 12px; font-weight: 600; text-transform: none; letter-spacing: 0; }
-.signature { text-align: center; font-size: 12px; color: #8a97a5; padding: 14px; }
+.signature { text-align: center; font-size: 12px; color: #8fa9d2; padding: 14px; }

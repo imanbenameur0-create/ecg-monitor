@@ -8,7 +8,7 @@ import { IonApp, IonContent, IonFooter, IonIcon, IonItem, IonLabel, IonList, Ion
   IonRouterOutlet, IonicRouteStrategy, AlertController, MenuController, PopoverController,
   provideIonicAngular } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
-import { checkmarkCircleOutline, hardwareChipOutline, heartOutline, logOutOutline, peopleOutline,
+import { checkmarkCircleOutline, chevronDownOutline, hardwareChipOutline, heartOutline, logOutOutline, peopleOutline,
   personCircleOutline, pulseOutline, wifiOutline } from 'ionicons/icons';
 import { Alerts } from './app/alerts';
 import { Api } from './app/api';
@@ -18,7 +18,7 @@ import { UnitPage } from './app/unit';
 import { WifiPage } from './app/wifi';
 import { SIGNATURE, Store } from './app/store';
 
-addIcons({ checkmarkCircleOutline, hardwareChipOutline, heartOutline, logOutOutline, peopleOutline,
+addIcons({ checkmarkCircleOutline, chevronDownOutline, hardwareChipOutline, heartOutline, logOutOutline, peopleOutline,
   personCircleOutline, pulseOutline, wifiOutline });
 
 const signedIn = () => !!inject(Api).token || inject(Router).parseUrl('/login');
@@ -40,7 +40,12 @@ const routes: Routes = [
     .head img { width: 68px; height: 68px; border-radius: 50%; display: block; }
     .head h2 { margin: 8px 0 2px; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
     .head p { margin: 0; font-size: 13px; opacity: .85; overflow-wrap: anywhere; }
-    ion-item.active { --color: var(--ion-color-primary); --background: #e7f2f6; font-weight: 600; }
+    ion-list { background: transparent; }
+    ion-item { --background: transparent; --color: #fff; }
+    ion-item ion-icon { color: #a9c4ea; }
+    ion-item ion-icon[color=danger], ion-item ion-label[color=danger] { color: #ff7b85; }
+    ion-item.active { --color: #fff; --background: rgba(79, 140, 255, .28); font-weight: 600; }
+    ion-footer { background: #0d1d3b; }
   `,
   template: `
     <ion-app>

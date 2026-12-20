@@ -99,6 +99,24 @@ export function createApp(db, secret) {
       notes: await notes(req.unit.patientId) });
   });
 
+  // Heart rate over all the patient's stays (or the last hours), grouped in steps of "step" seconds.
+  const period = `from trend t join stays s on s.id = t.stay_id
+     where s.patient_id = $1 and ($2::int = 0 or t.at > now() - $2::int * interval '1 hour')`;
+  const trend = (patientId, hours, step) => db.query(
+    `select to_timestamp(floor(extract(epoch from t.at) / $3::int) * $3::int) as at,
+            round(sum(t.total)::numeric / sum(t.n))::int as avg, min(t.low) as low, max(t.high) as high
+     ${period} group by 1 order by 1`, [patientId, hours, step]);
+
+  app.get('/units/:id/trend', auth, unit, async (req, res) => {
+    const hours = Math.min(Math.max(Math.trunc(Number(req.query.hours)) || 0, 0), 8760);
+    const [{ span }] = await db.query(
+      `select coalesce(extract(epoch from max(t.at) - min(t.at)), 0)::int as span ${period}`,
+      [req.unit.patientId, hours]);
+    const step = Math.max(1, Math.ceil(span / 180 / 60)) * 60;   // at most about 180 points
+    res.json({ step, points: await trend(req.unit.patientId, hours, step),
+      events: (await anomalies(req.unit.patientId, 500)).map(({ at, type, bpm }) => ({ at, type, bpm })) });
+  });
+
   app.get('/patients', auth, nurseOnly, async (req, res) => {
     const search = `%${String(req.query.q ?? '').trim().toLowerCase().replace(/[%_\\]/g, '')}%`;
     res.json(await db.query(
@@ -189,6 +207,8 @@ export function createApp(db, secret) {
       ['Date (UTC)', 'Anomalie', 'BPM', 'Extrait ECG'],
       ...(await anomalies(req.unit.patientId, 5000)).reverse()
         .map((e) => [new Date(e.at).toISOString(), e.type, e.bpm, e.ecg.join(' ')]),
+      [], ['Date (UTC)', 'BPM moyen', 'BPM min', 'BPM max'],
+      ...(await trend(req.unit.patientId, 0, 60)).map((p) => [new Date(p.at).toISOString(), p.avg, p.low, p.high]),
       [], ['Date (UTC)', 'Médecin', 'Note', 'Bien reçu'],
       ...(await notes(req.unit.patientId)).reverse()
         .map((n) => [new Date(n.at).toISOString(), n.doctor, n.body, n.readAt ? 'oui' : 'non']),
@@ -215,6 +235,12 @@ export function createApp(db, secret) {
         `insert into vitals (stay_id, bpm, state, ecg) values ($1, $2, $3, $4)
          on conflict (stay_id) do update set at = now(), bpm = $2, state = $3, ecg = $4`,
         [device.stay, bpm, state, JSON.stringify(curve)]);
+      if (bpm > 0 && state !== 'leads_off')
+        await db.query(
+          `insert into trend as t (stay_id, at, low, high, total, n)
+           values ($1, date_trunc('minute', now()), $2::int, $2::int, $2::int, 1)
+           on conflict (stay_id, at) do update set low = least(t.low, $2::int), high = greatest(t.high, $2::int),
+             total = t.total + $2::int, n = t.n + 1`, [device.stay, bpm]);
       if (event && TYPES.includes(state))
         await db.query('insert into anomalies (stay_id, type, bpm, ecg) values ($1, $2, $3, $4)',
           [device.stay, state, bpm, JSON.stringify(curve)]);

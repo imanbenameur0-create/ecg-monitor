@@ -19,7 +19,7 @@ import { SIGNATURE, Store } from './store';
     .signature { color: #7f9ac4; }
   `,
   template: `
-    <ion-content>
+    <ion-content class="login">
       <div class="page">
         <div class="hero">
           <img class="heart" src="coeur.png" alt="" />

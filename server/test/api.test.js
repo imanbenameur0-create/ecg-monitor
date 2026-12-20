@@ -39,6 +39,10 @@ test('nurse admits, doctor follows, discharge erases, device is reused', async (
     assert.equal((await call('GET', '/units/1', d1)).body.events[0].type, 'tachycardia');
     assert.equal((await call('GET', '/units/1', d2)).status, 403);
     assert.equal((await call('GET', '/units', d2)).body.length, 0);
+    const trend = (await call('GET', '/units/1/trend?hours=0', d1)).body;
+    assert.equal(trend.points[0].avg, 130);
+    assert.equal(trend.events.length, 1);
+    assert.equal((await call('GET', '/units/1/trend', d2)).status, 403);
     const csv = (await call('GET', `/units/1/export?stay=${stay}`, d1)).body;
     assert.match(csv, /"'=Patient A"/);
     assert.match(csv, /tachycardia/);
@@ -81,6 +85,7 @@ test('nurse admits, doctor follows, discharge erases, device is reused', async (
     assert.equal((await call('DELETE', `/units/1/patient?stay=${again}&erase=1`, n1)).status, 204);
     await closed;
     assert.equal((await db.query('select * from anomalies')).length, 0);
+    assert.equal((await db.query('select * from trend')).length, 0);
     assert.equal((await db.query('select * from notes')).length, 0);
     assert.equal((await call('GET', '/units/1', d1)).status, 403);
     assert.equal((await call('POST', '/units/1/patient', n1, { firstName: 'Patient', lastName: 'B' })).status, 201);
