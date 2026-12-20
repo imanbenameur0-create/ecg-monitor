@@ -1,23 +1,31 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { IonButton, IonContent, IonIcon, IonInput, IonSpinner } from '@ionic/angular/standalone';
+import { IonButton, IonContent, IonInput, IonSpinner } from '@ionic/angular/standalone';
 import { Api } from './api';
 import { SIGNATURE, Store } from './store';
 
 @Component({
-  imports: [FormsModule, IonButton, IonContent, IonIcon, IonInput, IonSpinner],
+  imports: [FormsModule, IonButton, IonContent, IonInput, IonSpinner],
   styles: `
-    .brand { text-align: center; margin: 48px 0 24px; }
-    .brand ion-icon { font-size: 56px; color: var(--ion-color-danger); }
-    .brand h1 { margin: 8px 0 4px; font-weight: 700; color: #102a43; }
-    .brand p { margin: 0; color: #5b6b7b; }
+    ion-content { --background: linear-gradient(#070b15, #0d1d3b); }
+    /* The neon heart, with the hospital's logo inside it. Its edges fade into the page. */
+    .hero { position: relative; width: min(100%, 380px); aspect-ratio: 1; margin: 0 auto -24px; }
+    .heart { width: 100%; display: block; mask-image: radial-gradient(closest-side, #000 72%, transparent); }
+    .logo { position: absolute; left: 50%; top: 47%; width: 36%; transform: translate(-50%, -50%); border-radius: 50%; }
+    .brand { text-align: center; margin-bottom: 20px; }
+    .brand h1 { margin: 0 0 4px; font-weight: 700; color: #fff; }
+    .brand p { margin: 0; color: #a9c4ea; }
+    .signature { color: #7f9ac4; }
   `,
   template: `
     <ion-content>
       <div class="page">
+        <div class="hero">
+          <img class="heart" src="coeur.png" alt="" />
+          <img class="logo" src="hopital.png" alt="Hôpital Sahloul Sousse" />
+        </div>
         <div class="brand">
-          <ion-icon name="pulse-outline" />
           <h1>Suivi ECG</h1>
           <p>Espace infirmiers et médecins</p>
         </div>

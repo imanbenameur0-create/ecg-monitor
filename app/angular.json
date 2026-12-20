@@ -10,6 +10,7 @@
           "options": {
             "outputPath": "dist", "index": "src/index.html", "browser": "src/main.ts",
             "polyfills": ["zone.js"], "tsConfig": "tsconfig.json",
+            "assets": [{ "glob": "**/*", "input": "public" }],
             "styles": [
               "node_modules/@ionic/angular/css/core.css", "node_modules/@ionic/angular/css/normalize.css",
               "node_modules/@ionic/angular/css/structure.css", "node_modules/@ionic/angular/css/typography.css",

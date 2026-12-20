@@ -36,8 +36,8 @@ const routes: Routes = [
   imports: [RouterLink, RouterLinkActive, IonApp, IonContent, IonFooter, IonIcon, IonItem, IonLabel, IonList,
     IonMenu, IonMenuToggle, IonRouterOutlet],
   styles: `
-    .head { padding: calc(24px + var(--ion-safe-area-top, 0px)) 20px 20px; background: var(--ion-color-primary); color: #fff; }
-    .head ion-icon { font-size: 44px; }
+    .head { padding: calc(24px + var(--ion-safe-area-top, 0px)) 20px 20px; background: #16256b; color: #fff; }
+    .head img { width: 68px; height: 68px; border-radius: 50%; display: block; }
     .head h2 { margin: 8px 0 2px; font-size: 19px; font-weight: 600; overflow-wrap: anywhere; }
     .head p { margin: 0; font-size: 13px; opacity: .85; overflow-wrap: anywhere; }
     ion-item.active { --color: var(--ion-color-primary); --background: #e7f2f6; font-weight: 600; }
@@ -47,7 +47,7 @@ const routes: Routes = [
       <ion-menu contentId="main" [disabled]="onLogin()" [maxEdgeStart]="120">
         <ion-content>
           <div class="head">
-            <ion-icon name="person-circle-outline" />
+            <img src="hopital.png" alt="Hôpital Sahloul Sousse" />
             <h2>{{ store.me()?.name ?? 'Suivi ECG' }}</h2>
             <p>{{ store.me()?.email }}</p>
           </div>
