@@ -1,46 +1,57 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonSelect,
-  IonSelectOption, IonText, IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { IonButton, IonButtons, IonContent, IonHeader, IonInput, IonMenuButton, IonSelect, IonSelectOption,
+  IonTitle, IonToolbar } from '@ionic/angular/standalone';
 import { API_URL, Api } from './api';
+import { SIGNATURE } from './store';
 
 // Address of the ESP32 on its own hotspot.
 const ESP = 'http://192.168.4.1';
 
 @Component({
-  imports: [FormsModule, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem,
-    IonSelect, IonSelectOption, IonText, IonTitle, IonToolbar],
+  imports: [FormsModule, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonMenuButton, IonSelect,
+    IonSelectOption, IonTitle, IonToolbar],
+  styles: `.key { font-family: monospace; background: #f3f6f9; border-radius: 10px; padding: 10px;
+    word-break: break-all; user-select: all; }`,
   template: `
-    <ion-header><ion-toolbar>
-      <ion-buttons slot="start"><ion-back-button defaultHref="/" /></ion-buttons>
+    <ion-header class="ion-no-border"><ion-toolbar>
+      <ion-buttons slot="start"><ion-menu-button /></ion-buttons>
       <ion-title>Mon appareil</ion-title>
     </ion-toolbar></ion-header>
-    <ion-content class="ion-padding">
-      <h2>1. Lier l'appareil à mon compte</h2>
-      <p>À faire avec Internet. Une nouvelle clé remplace l'ancienne.</p>
-      <ion-button expand="block" (click)="link()">Créer la clé</ion-button>
-      @if (key()) {
-        <p style="user-select:all;word-break:break-all">{{ key() }}</p>
-
-        <h2>2. Se connecter à l'appareil</h2>
-        <p>Dans les réglages Wi-Fi du téléphone, choisissez le réseau <b>ECG-Setup</b>, puis revenez ici.</p>
-        <ion-button expand="block" (click)="scan()">Chercher les réseaux</ion-button>
-
-        @if (networks().length) {
-          <h2>3. Choisir le Wi-Fi</h2>
-          <ion-item><ion-select label="Réseau" [(ngModel)]="ssid">
-            @for (n of networks(); track n) { <ion-select-option [value]="n">{{ n }}</ion-select-option> }
-          </ion-select></ion-item>
-          <ion-item><ion-input label="Mot de passe Wi-Fi" labelPlacement="stacked" type="password"
-            [(ngModel)]="password" /></ion-item>
-          <ion-button expand="block" [disabled]="!ssid" (click)="send()">Envoyer à l'appareil</ion-button>
+    <ion-content>
+      <div class="page">
+        @if (message()) { <div class="card"><p>{{ message() }}</p></div> }
+        <div class="card">
+          <h2>1. Lier l'appareil à mon compte</h2>
+          <p>À faire avec Internet. Une nouvelle clé remplace l'ancienne.</p>
+          <ion-button expand="block" (click)="link()">Créer la clé</ion-button>
+          @if (key()) { <div class="key">{{ key() }}</div> }
+        </div>
+        @if (key()) {
+          <div class="card">
+            <h2>2. Se connecter à l'appareil</h2>
+            <p>Dans les réglages Wi-Fi du téléphone, choisissez <b>ECG-Setup</b>, puis revenez ici.</p>
+            <ion-button expand="block" (click)="scan()">Chercher les réseaux</ion-button>
+          </div>
         }
-      }
-      @if (message()) { <ion-text color="primary"><p>{{ message() }}</p></ion-text> }
+        @if (networks().length) {
+          <div class="card">
+            <h2>3. Choisir le Wi-Fi</h2>
+            <ion-select class="field" fill="outline" label="Réseau" labelPlacement="floating" [(ngModel)]="ssid">
+              @for (n of networks(); track n) { <ion-select-option [value]="n">{{ n }}</ion-select-option> }
+            </ion-select>
+            <ion-input class="field" fill="outline" label="Mot de passe Wi-Fi" labelPlacement="floating"
+              type="password" [(ngModel)]="password" />
+            <ion-button expand="block" [disabled]="!ssid" (click)="send()">Envoyer à l'appareil</ion-button>
+          </div>
+        }
+        <div class="signature">{{ signature }}</div>
+      </div>
     </ion-content>`,
 })
 export class DevicePage {
   private api = inject(Api);
+  signature = SIGNATURE;
   key = signal('');
   networks = signal<string[]>([]);
   message = signal('');
@@ -57,7 +68,7 @@ export class DevicePage {
     this.run(async () => {
       const res = await fetch(`${ESP}/scan`, { signal: AbortSignal.timeout(15000) });
       this.networks.set(await res.json());
-    }, "Appareil introuvable. Êtes-vous connecté à ECG-Setup ?");
+    }, 'Appareil introuvable. Êtes-vous connecté à ECG-Setup ?');
   }
 
   send() {

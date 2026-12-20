@@ -1,125 +1,97 @@
-import { Component, Input, inject, signal } from '@angular/core';
+import { Component, OnDestroy, inject, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { Router, RouterLink } from '@angular/router';
-import { IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent, IonHeader, IonItem, IonLabel,
-  IonList, IonListHeader, IonSelect, IonSelectOption, IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { RouterLink } from '@angular/router';
+import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonMenuButton, IonTitle, IonToolbar }
+  from '@ionic/angular/standalone';
 import { Alerts } from './alerts';
-import { Api, EcgEvent, LABELS, Me, Person, Status } from './api';
+import { Api, LABELS, Status } from './api';
+import { EcgCurve, PersonPicker, SIGNATURE, Store } from './store';
 
 @Component({
-  selector: 'ecg-curve',
-  template: `<svg viewBox="0 0 250 100" preserveAspectRatio="none" style="width:100%;height:110px">
-    <polyline [attr.points]="points" fill="none" stroke="var(--ion-color-danger)" stroke-width="1" />
-  </svg>`,
-})
-export class EcgCurve {
-  points = '';
-  @Input() set data(values: number[]) {
-    const min = Math.min(...values), range = Math.max(...values) - min || 1;
-    this.points = values.map((v, i) =>
-      `${(i * 250) / Math.max(values.length - 1, 1)},${95 - (90 * (v - min)) / range}`).join(' ');
-  }
-}
-
-@Component({
-  imports: [DatePipe, RouterLink, EcgCurve, IonBadge, IonButton, IonButtons, IonCard, IonCardContent, IonContent,
-    IonHeader, IonItem, IonLabel, IonList, IonListHeader, IonSelect, IonSelectOption, IonTitle, IonToolbar],
+  imports: [DatePipe, RouterLink, EcgCurve, PersonPicker, IonButton, IonButtons, IonContent, IonHeader, IonIcon,
+    IonMenuButton, IonTitle, IonToolbar],
+  styles: `
+    .bpm { display: flex; align-items: baseline; gap: 8px; margin: 14px 0; }
+    .bpm b { font-size: 68px; line-height: 1; color: #102a43; }
+    .bpm span { color: #7a8896; font-weight: 600; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  `,
   template: `
-    <ion-header><ion-toolbar>
-      <ion-title>Suivi ECG</ion-title>
-      <ion-buttons slot="end"><ion-button (click)="logout()">Quitter</ion-button></ion-buttons>
+    <ion-header class="ion-no-border"><ion-toolbar>
+      <ion-buttons slot="start"><ion-menu-button /></ion-buttons>
+      <ion-title>Accueil</ion-title>
     </ion-toolbar></ion-header>
     <ion-content>
-      @if (people().length > 1) {
-        <ion-item>
-          <ion-select label="Personne suivie" [value]="selected()" (ionChange)="select($event.detail.value)">
-            @for (p of people(); track p.id) { <ion-select-option [value]="p.id">{{ p.name }}</ion-select-option> }
-          </ion-select>
-        </ion-item>
-      }
-      <ion-card><ion-card-content>
+      <div class="page">
+        <person-picker />
+        @if (offline()) { <div class="card"><p>Connexion au serveur en cours…</p></div> }
+
         @if (current()?.status; as s) {
-          <h1 style="font-size:48px">{{ s.bpm }} <small>bpm</small></h1>
-          <ion-badge [color]="!s.online ? 'medium' : s.state === 'normal' ? 'success' : 'danger'">
-            {{ s.online ? labels[s.state] : 'Appareil hors ligne' }}
-          </ion-badge>
-          <ecg-curve [data]="s.ecg" />
-          <p>Dernière mesure : {{ s.at | date: 'dd/MM HH:mm:ss' }}</p>
-        } @else {
-          <p>Aucune mesure pour le moment.</p>
-        }
-      </ion-card-content></ion-card>
+          <div class="card">
+            <div class="top">
+              <h2>Fréquence cardiaque</h2>
+              <span class="pill" [class.ok]="s.online && s.state === 'normal'"
+                [class.bad]="s.online && s.state !== 'normal'">
+                <ion-icon [name]="s.state === 'normal' ? 'checkmark-circle-outline' : 'pulse-outline'" />
+                {{ s.online ? labels[s.state] : 'Hors ligne' }}
+              </span>
+            </div>
+            <div class="bpm"><b>{{ s.bpm }}</b><span>bpm</span></div>
+            <ecg-curve [data]="s.ecg" />
+            <p>Dernière mesure : {{ s.at | date: 'dd/MM à HH:mm:ss' }}</p>
+          </div>
 
-      <ion-button expand="block" routerLink="/appareil">Configurer mon appareil</ion-button>
-      <ion-button expand="block" fill="outline" routerLink="/famille">Ma famille</ion-button>
-
-      <ion-list>
-        <ion-list-header>Historique des anomalies</ion-list-header>
-        @for (e of events(); track e.id) {
-          <ion-item button (click)="open.set(open() === e.id ? 0 : e.id)">
-            <ion-label>
-              <h2>{{ labels[e.type] }} ({{ e.bpm }} bpm)</h2>
-              <p>{{ e.at | date: 'dd/MM/yyyy HH:mm:ss' }}</p>
-              @if (open() === e.id) { <ecg-curve [data]="e.ecg" /> }
-            </ion-label>
-          </ion-item>
-        } @empty {
-          <ion-item><ion-label>Aucune anomalie enregistrée.</ion-label></ion-item>
+          @if (current()?.lastEvent; as e) {
+            <div class="card">
+              <h2>Dernière anomalie</h2>
+              <p>{{ labels[e.type] }} · {{ e.bpm }} bpm · {{ e.at | date: 'dd/MM à HH:mm' }}</p>
+              <ion-button expand="block" fill="outline" routerLink="/historique" routerDirection="root">
+                Voir l'historique
+              </ion-button>
+            </div>
+          }
+        } @else if (current()) {
+          <div class="card empty">
+            <ion-icon name="heart-outline" />
+            <p>Aucune mesure pour le moment.</p>
+            <ion-button routerLink="/appareil" routerDirection="root">Configurer mon appareil</ion-button>
+          </div>
         }
-      </ion-list>
+        <div class="signature">{{ signature }}</div>
+      </div>
     </ion-content>`,
 })
-export class HomePage {
+export class HomePage implements OnDestroy {
   private api = inject(Api);
   private alerts = inject(Alerts);
-  private router = inject(Router);
+  private store = inject(Store);
   private timer?: ReturnType<typeof setInterval>;
+  private shown = 0;
   labels = LABELS;
-  people = signal<Person[]>([]);
-  selected = signal(0);
+  signature = SIGNATURE;
   current = signal<Status | null>(null);
-  events = signal<EcgEvent[]>([]);
-  open = signal(0);
+  offline = signal(false);
 
   async ionViewWillEnter() {
-    const me = await this.api.call<Me>('/me');
-    this.people.set([{ id: me.id, name: 'Moi' }, ...me.following]);
-    if (!this.people().some((p) => p.id === this.selected())) this.selected.set(me.id);
-    await this.alerts.start();
     clearInterval(this.timer);
-    this.refresh();
     this.timer = setInterval(() => this.refresh(), 3000);
+    await this.refresh();
+    await this.alerts.start();
   }
 
   ionViewWillLeave() { clearInterval(this.timer); }
-
-  select(id: number) {
-    this.selected.set(id);
-    this.current.set(null);
-    this.events.set([]);
-    this.refresh();
-  }
+  ngOnDestroy() { clearInterval(this.timer); }
 
   async refresh() {
-    const id = this.selected();
     try {
-      const [status, events] = await Promise.all([
-        this.api.call<Status>(`/patients/${id}/status`),
-        this.api.call<EcgEvent[]>(`/patients/${id}/events`),
-      ]);
-      if (id !== this.selected()) return;
-      this.current.set(status);
-      this.events.set(events);
-    } catch { /* the next refresh retries */ }
-  }
-
-  logout() {
-    clearInterval(this.timer);
-    this.alerts.stop();
-    this.api.token = null;
-    this.selected.set(0);
-    this.current.set(null);
-    this.events.set([]);
-    this.router.navigateByUrl('/login');
+      if (!this.store.me()) await this.store.load();
+      const id = this.store.selected();
+      if (id !== this.shown) { this.shown = id; this.current.set(null); }
+      const status = await this.api.call<Status>(`/patients/${id}/status`);
+      if (id === this.store.selected()) this.current.set(status);
+      this.offline.set(false);
+    } catch {
+      this.offline.set(!!this.api.token);
+    }
   }
 }

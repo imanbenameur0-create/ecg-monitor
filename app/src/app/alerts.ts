@@ -36,7 +36,7 @@ export class Alerts {
   }
 
   private async notify(id: number, message: string) {
-    const toast = await this.toasts.create({ message, duration: 4000, color: 'danger', position: 'top' });
+    const toast = await this.toasts.create({ message, duration: 4000, color: 'danger', position: 'bottom' });
     await toast.present();
     await LocalNotifications.schedule({ notifications: [{ id, title: 'Alerte cardiaque', body: message }] })
       .catch(() => {});

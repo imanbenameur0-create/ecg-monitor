@@ -1,46 +1,69 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonLabel, IonList,
-  IonListHeader, IonText, IonTitle, IonToolbar } from '@ionic/angular/standalone';
-import { Api, Me } from './api';
+import { IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonLabel, IonMenuButton,
+  IonTitle, IonToolbar } from '@ionic/angular/standalone';
+import { Api } from './api';
+import { SIGNATURE, Store } from './store';
 
 @Component({
-  imports: [FormsModule, IonBackButton, IonButton, IonButtons, IonContent, IonHeader, IonInput, IonItem, IonLabel,
-    IonList, IonListHeader, IonText, IonTitle, IonToolbar],
+  imports: [FormsModule, IonButton, IonButtons, IonContent, IonHeader, IonIcon, IonInput, IonItem, IonLabel,
+    IonMenuButton, IonTitle, IonToolbar],
+  styles: `.code { font-size: 26px; font-weight: 700; letter-spacing: 3px; text-align: center; margin: 12px 0 4px;
+    color: var(--ion-color-primary); user-select: all; overflow-wrap: anywhere; }`,
   template: `
-    <ion-header><ion-toolbar>
-      <ion-buttons slot="start"><ion-back-button defaultHref="/" /></ion-buttons>
+    <ion-header class="ion-no-border"><ion-toolbar>
+      <ion-buttons slot="start"><ion-menu-button /></ion-buttons>
       <ion-title>Ma famille</ion-title>
     </ion-toolbar></ion-header>
     <ion-content>
-      @if (me(); as m) {
-        <div class="ion-padding">
-          <p>Donnez ce code à un proche pour qu'il suive vos mesures :</p>
-          <h1 style="user-select:all">{{ m.invite_code }}</h1>
-        </div>
-        <ion-list>
-          <ion-list-header>Ils me suivent</ion-list-header>
-          @for (p of m.followers; track p.id) {
-            <ion-item><ion-label>{{ p.name }}</ion-label>
-              <ion-button slot="end" color="danger" (click)="remove('followers', p.id)">Retirer</ion-button></ion-item>
-          }
-          <ion-list-header>Je les suis</ion-list-header>
-          @for (p of m.following; track p.id) {
-            <ion-item><ion-label>{{ p.name }}</ion-label>
-              <ion-button slot="end" fill="outline" (click)="remove('following', p.id)">Arrêter</ion-button></ion-item>
-          }
-          <ion-item>
-            <ion-input label="Code d'un proche" labelPlacement="stacked" [(ngModel)]="code" />
-            <ion-button slot="end" (click)="join()">Suivre</ion-button>
-          </ion-item>
-        </ion-list>
-      }
-      @if (error()) { <ion-text color="danger"><p class="ion-padding">{{ error() }}</p></ion-text> }
+      <div class="page">
+        @if (error()) { <div class="card"><span class="pill bad">{{ error() }}</span></div> }
+        @if (store.me(); as m) {
+          <div class="card">
+            <h2>Mon code d'invitation</h2>
+            <p>Donnez ce code à un proche pour qu'il suive vos mesures.</p>
+            <div class="code">{{ m.invite_code }}</div>
+          </div>
+          <div class="card">
+            <h2>Suivre un proche</h2>
+            <ion-input class="field" fill="outline" label="Son code" labelPlacement="floating" [(ngModel)]="code" />
+            <ion-button expand="block" [disabled]="!code.trim()" (click)="join()">Suivre</ion-button>
+          </div>
+
+          <div class="section">Ils me suivent</div>
+          <div class="list">
+            @for (p of m.followers; track p.id) {
+              <ion-item>
+                <ion-icon slot="start" name="person-circle-outline" />
+                <ion-label class="ion-text-wrap">{{ p.name }}</ion-label>
+                <ion-button slot="end" fill="clear" color="danger" (click)="remove('followers', p.id)">Retirer</ion-button>
+              </ion-item>
+            } @empty {
+              <ion-item><ion-label color="medium">Personne pour le moment</ion-label></ion-item>
+            }
+          </div>
+
+          <div class="section">Je les suis</div>
+          <div class="list">
+            @for (p of m.following; track p.id) {
+              <ion-item>
+                <ion-icon slot="start" name="person-circle-outline" />
+                <ion-label class="ion-text-wrap">{{ p.name }}</ion-label>
+                <ion-button slot="end" fill="clear" (click)="remove('following', p.id)">Arrêter</ion-button>
+              </ion-item>
+            } @empty {
+              <ion-item><ion-label color="medium">Personne pour le moment</ion-label></ion-item>
+            }
+          </div>
+        }
+        <div class="signature">{{ signature }}</div>
+      </div>
     </ion-content>`,
 })
 export class FamilyPage {
   private api = inject(Api);
-  me = signal<Me | null>(null);
+  store = inject(Store);
+  signature = SIGNATURE;
   error = signal('');
   code = '';
 
@@ -61,7 +84,7 @@ export class FamilyPage {
     this.error.set('');
     try {
       await action();
-      this.me.set(await this.api.call<Me>('/me'));
+      await this.store.load();
     } catch (e) {
       this.error.set((e as Error).message);
     }

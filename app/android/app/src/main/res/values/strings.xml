@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Suivi ECG</string>
+    <string name="title_activity_main">Suivi ECG</string>
+    <string name="package_name">tn.ecg.monitor</string>
+    <string name="custom_url_scheme">tn.ecg.monitor</string>
+</resources>
