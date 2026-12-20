@@ -8,8 +8,8 @@
 | `data/` | MIT-BIH recordings (public, not part of our code) | Downloaded |
 | `firmware/` | Code to flash on the ESP32 WROOM-32 | Empty |
 | `simulation/` | Wokwi circuit and virtual AD8232 | Empty |
-| `app/` | Ionic + Angular mobile app | Being built |
-| `server/` | API, database, ESP32 simulator | Tested locally |
+| `app/` | Ionic + Angular mobile app | APK builds |
+| `server/` | API, database, ESP32 simulator | Deployed |
 
 ## Progress
 
@@ -19,8 +19,8 @@
 - [x] Try to improve the model (four timing clues: no real gain)
 - [ ] Firmware
 - [ ] Wokwi simulation
-- [x] API and database, tested locally (not yet on Render + Neon)
-- [ ] Mobile app (screens written, build not yet checked)
+- [x] API and database, deployed on Render + Neon
+- [x] Mobile app (APK installed and opens on a phone)
 
 ## Current model (compressed, tested on 22 unseen patients)
 

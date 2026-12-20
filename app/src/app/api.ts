@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 
-// Change to the Render address once the server is deployed.
-export const API_URL = 'http://localhost:3000';
+// Deployed server. For local work use http://localhost:3000.
+export const API_URL = 'https://ecg-monitor-l6mr.onrender.com';
 
 export const LABELS: Record<string, string> = {
   normal: 'Rythme normal',
